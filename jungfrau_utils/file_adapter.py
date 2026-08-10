@@ -317,7 +317,6 @@ class File:
         downsample: tuple | None = None,
         compression: bool = False,
         factor: float | None = None,
-        dtype: np.dtype | None = None,
         batch_size: int = 100,
     ) -> None:
         """Export processed data into a separate hdf5 file.
@@ -340,32 +339,11 @@ class File:
             factor (float, optional): If conversion is True, use this factor to divide converted
                 values. The output values are also rounded and casted to np.int32 dtype. Keep the
                 original values if None. Defaults to None.
-            dtype (np.dtype, optional): Resulting image data type. Use dtype of the processed data
-                if None. Defaults to None.
             batch_size (int, optional): Process images in batches of that size in order to avoid
                 running out of memory. Defaults to 100.
         """
         if self._processed:
             raise RuntimeError("Can not export already processed file.")
-
-        # Deprecated support for boolean downsample parameter (to be removed in ju/4.0)
-        if isinstance(downsample, bool):
-            warnings.warn(
-                "Passing a boolean `downsample` value is deprecated and will be removed in "
-                "jungfrau_utils/4.0. Use `(2, 2)` instead of True and `None` instead of False.",
-                DeprecationWarning,
-            )
-            downsample = (2, 2) if downsample else None
-
-        # Deprecated support for dtype parameter (to be removed in ju/4.0)
-        if dtype is not None:
-            warnings.warn(
-                "Passing a `dtype` parameter is deprecated and it will be removed in "
-                "jungfrau_utils/4.0. This parameter should not be used anymore as it may cause "
-                "issues with hdf5 direct chunk writing with certain `dtype` values. "
-                "Setting `dtype` to None.",
-                DeprecationWarning,
-            )
 
         if downsample:
             if len(downsample) != 2:
