@@ -97,14 +97,6 @@ class JFDataHandler:
         """Detector geometry configuration (readonly)."""
         return self._detector_geometry
 
-    def is_stripsel(self) -> bool:
-        """Return true if detector is a stripsel."""
-        warnings.warn(
-            "is_stripsel() is deprecated and will be removed in jungfrau_utils/4.0",
-            DeprecationWarning,
-        )
-        return self.detector_geometry.is_stripsel
-
     @property
     def detector(self) -> NamedTuple:
         """A namedtuple of detector parameters extracted from its name (readonly)."""
@@ -786,69 +778,6 @@ class JFDataHandler:
         )
 
         return mask_reasons
-
-    def get_pixel_coordinates(self) -> tuple:
-        """Return arrays (x, y, z) of final coordinates for pixels in raw data.
-
-        The shape of the result is the same as the raw input data (equivalently, gap_pixels=False,
-        geometry=False), but the coordinates represent pixel positions after gap_pixel and geometry
-        corrections (gap_pixels=True, double_pixels="keep", geometry=True).
-        """
-        warnings.warn(
-            "get_pixel_coordinates() is deprecated and will be removed in jungfrau_utils/4.0",
-            DeprecationWarning,
-        )
-
-        if self.detector_geometry.is_stripsel:
-            raise RuntimeError("Stripsel detectors are currently unsupported.")
-
-        if any(self.detector_geometry.mod_rot90):
-            raise RuntimeError("Detectors with rotated modules are currently unsupported.")
-
-        if self.detector_geometry.det_rot90:
-            raise RuntimeError("Detectors with rotated geometry are currently unsupported.")
-
-        _y = np.arange(MODULE_SIZE_Y, dtype=np.float64)
-        for n in range(1, CHIP_NUM_Y):
-            _y[n * CHIP_SIZE_Y :] += CHIP_GAP_Y
-            # shift for double pixels
-            _y[n * CHIP_SIZE_Y - 1] += 0.5
-            _y[n * CHIP_SIZE_Y] -= 0.5
-
-        _x = np.arange(MODULE_SIZE_X, dtype=np.float64)
-        for n in range(1, CHIP_NUM_X):
-            _x[n * CHIP_SIZE_X :] += CHIP_GAP_X
-            # shift for double pixels
-            _x[n * CHIP_SIZE_X - 1] += 0.5
-            _x[n * CHIP_SIZE_X] -= 0.5
-
-        y_mod_grid, x_mod_grid = np.meshgrid(_y, _x, indexing="ij")
-
-        shape_out = self.get_shape_out(gap_pixels=False, geometry=False)
-        x_coord = np.zeros(shape=shape_out)
-        y_coord = np.zeros(shape=shape_out)
-        z_coord = np.zeros(shape=shape_out)
-
-        for i, m in enumerate(self.module_map):
-            if m == -1:
-                continue
-
-            y_mod = self._get_module_slice(y_coord, i)
-            x_mod = self._get_module_slice(x_coord, i)
-
-            oy, _, ox, _, _ = self._get_module_coords(m, i, geometry=True, gap_pixels=True)
-            y_mod[:] = y_mod_grid + oy
-            x_mod[:] = x_mod_grid + ox
-
-        # apply final detector rotation
-        if self.detector_geometry.det_rot90 == 1:  # (x, y) -> (y, -x)
-            x_coord, y_coord = y_coord, np.max(x_coord) - x_coord
-        elif self.detector_geometry.det_rot90 == 2:  # (x, y) -> (-x, -y)
-            x_coord, y_coord = np.max(x_coord) - x_coord, np.max(y_coord) - y_coord
-        elif self.detector_geometry.det_rot90 == 3:  # (x, y) -> (-y, x)
-            x_coord, y_coord = np.max(y_coord) - y_coord, x_coord
-
-        return x_coord, y_coord, z_coord
 
     def get_gains(
         self,
