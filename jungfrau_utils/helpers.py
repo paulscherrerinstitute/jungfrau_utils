@@ -31,9 +31,6 @@ def reverse_pixel_mask(
     Returns:
         raw_mask (ndarray): Raw pixel mask.
     """
-    if detector_name == "JF02T09V01":
-        raise ValueError("JF02T09V01 detector is not supported")
-
     if mask.ndim != 2:
         raise ValueError(f"Expected mask dimensions 2, provided {mask.ndim}.")
 

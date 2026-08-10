@@ -57,10 +57,7 @@ class JFDataHandler:
             raise ValueError("detector_name must be a string in the form 'JF<id>T<nmod>V<version>'")
 
         if detector_name == "JF02T09V01":
-            warnings.warn(
-                "Support for JF02T09V01 is deprecated and will be removed in jungfrau_utils/4.0",
-                DeprecationWarning,
-            )
+            raise ValueError("Support for JF02T09V01 was removed in jungfrau_utils/4.0")
 
         detector_name_noVer = detector_name.split("V")[0]
         # Search for a direct match between a detector_name and one of the detector_geometry keys
@@ -347,12 +344,7 @@ class JFDataHandler:
         self.get_pixel_mask_reasons.cache_clear()
 
     def _get_shape_in_n_modules(self, n: int) -> tuple[int, int]:
-        if self.detector_name == "JF02T09V01":  # a special case
-            shape_y, shape_x = MODULE_SIZE_Y, MODULE_SIZE_X * n
-        else:
-            shape_y, shape_x = MODULE_SIZE_Y * n, MODULE_SIZE_X
-
-        return shape_y, shape_x
+        return MODULE_SIZE_Y * n, MODULE_SIZE_X
 
     @property
     def _shape_in_full(self) -> tuple[int, int]:
@@ -413,12 +405,8 @@ class JFDataHandler:
         else:
             shape_y, shape_x = self._shape_in
             if gap_pixels:
-                if self.detector_name == "JF02T09V01":
-                    shape_y += (CHIP_NUM_Y - 1) * CHIP_GAP_Y
-                    shape_x += (CHIP_NUM_X - 1) * CHIP_GAP_X * self._n_active_modules
-                else:
-                    shape_y += (CHIP_NUM_Y - 1) * CHIP_GAP_Y * self._n_active_modules
-                    shape_x += (CHIP_NUM_X - 1) * CHIP_GAP_X
+                shape_y += (CHIP_NUM_Y - 1) * CHIP_GAP_Y * self._n_active_modules
+                shape_x += (CHIP_NUM_X - 1) * CHIP_GAP_X
 
         return shape_y, shape_x
 
@@ -514,12 +502,8 @@ class JFDataHandler:
 
         else:
             mod_rot90 = 0
-            if self.detector_name == "JF02T09V01":
-                oy = 0
-                ox = m * module_size_x
-            else:
-                oy = m * module_size_y
-                ox = 0
+            oy = m * module_size_y
+            ox = 0
 
         if mod_rot90 % 2 == 0:
             oy_end = oy + module_size_y
@@ -531,12 +515,7 @@ class JFDataHandler:
         return oy, oy_end, ox, ox_end, mod_rot90
 
     def _get_module_slice(self, data: NDArray, m: int) -> NDArray:
-        if self.detector_name == "JF02T09V01":
-            out = data[..., :, m * MODULE_SIZE_X : (m + 1) * MODULE_SIZE_X]
-        else:
-            out = data[..., m * MODULE_SIZE_Y : (m + 1) * MODULE_SIZE_Y, :]
-
-        return out
+        return data[..., m * MODULE_SIZE_Y : (m + 1) * MODULE_SIZE_Y, :]
 
     def process(
         self,
