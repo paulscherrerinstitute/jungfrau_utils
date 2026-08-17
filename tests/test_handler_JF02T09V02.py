@@ -38,34 +38,6 @@ converted_image_single = converted_image_stack[0]
 converted_image_single_geom = converted_image_stack_geom[0]
 
 
-@pytest.fixture(name="empty_handler", scope="function")
-def _empty_handler():
-    empty_handler = JFDataHandler(DETECTOR_NAME)
-
-    yield empty_handler
-
-
-@pytest.fixture(name="handler", scope="function")
-def _handler(empty_handler):
-    empty_handler.gain = gain
-    empty_handler.pedestal = pedestal
-    empty_handler.pixel_mask = pixel_mask_orig
-
-    prepared_handler = empty_handler
-
-    yield prepared_handler
-
-
-@pytest.fixture(name="handler_no_mask", scope="function")
-def _handler_no_mask(empty_handler):
-    empty_handler.gain = gain
-    empty_handler.pedestal = pedestal
-
-    prepared_handler = empty_handler
-
-    yield prepared_handler
-
-
 @pytest.mark.parametrize(
     "detector_name", ["unknown_detector_name", 1, None, "", "JF00T00", "JF00T00V01"]
 )
