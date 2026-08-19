@@ -4,23 +4,25 @@ import pytest
 from jungfrau_utils import JFDataHandler
 
 DETECTOR_NAME = "JF06T04V01"
-DATA_SHAPE = (4 * 512, 1024)
-STACK_SHAPE = (5, *DATA_SHAPE)
-DATA_SHAPE_WITH_GAPS = (4 * (512 + 2), 1024 + 6)
+DATA_SHAPE_RAW = (4 * 512, 1024)
+STACK_SHAPE_RAW = (5, *DATA_SHAPE_RAW)
+DATA_SHAPE_GAPS = (4 * (512 + 2), 1024 + 6)
 
 # swapped values, because JF06 detectors are rotated 90 deg in case of geometry=Trues
-DATA_SHAPE_WITH_GEOMETRY = (1106 + 1024, 618 + 512)
-DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY = (1106 + 1024 + 6, 618 + 512 + 2)
+DATA_SHAPE_GEOMETRY = (1106 + 1024, 618 + 512)
+DATA_SHAPE_GAPS_GEOMETRY = (1106 + 1024 + 6, 618 + 512 + 2)
 
-pedestal = np.ones((4, *DATA_SHAPE)).astype(np.float32)
-gain = 10 * np.ones((4, *DATA_SHAPE)).astype(np.float32)
-pixel_mask_orig = np.random.randint(2, size=DATA_SHAPE, dtype=np.int64)
-pixel_mask = pixel_mask_orig.astype(bool, copy=True)
+pedestal = np.ones((4, *DATA_SHAPE_RAW)).astype(np.float32)
+gain = 10 * np.ones((4, *DATA_SHAPE_RAW)).astype(np.float32)
+pixel_mask = np.random.randint(2, size=DATA_SHAPE_RAW, dtype=np.int64)
+pixel_mask_bool = pixel_mask.astype(bool, copy=True)
 
-image_stack = np.arange(np.prod(STACK_SHAPE), dtype=np.uint16).reshape(STACK_SHAPE[::-1])
-image_stack = np.ascontiguousarray(image_stack.transpose(2, 1, 0))
+image_stack_raw = np.arange(np.prod(STACK_SHAPE_RAW), dtype=np.uint16).reshape(
+    STACK_SHAPE_RAW[::-1]
+)
+image_stack_raw = np.ascontiguousarray(image_stack_raw.transpose(2, 1, 0))
 
-image_single = image_stack[0]
+image_single_raw = image_stack_raw[0]
 
 
 @pytest.mark.parametrize(
@@ -34,10 +36,7 @@ def test_handler_init_fail(detector_name):
 @pytest.mark.skip(reason="get_shape_out returns not a flipped shape for JF06 detectors")
 def test_handler_init(empty_handler):
     assert empty_handler.detector_name == DETECTOR_NAME
-    assert (
-        empty_handler.get_shape_out(gap_pixels=True, geometry=True)
-        == DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY
-    )
+    assert empty_handler.get_shape_out(gap_pixels=True, geometry=True) == DATA_SHAPE_GAPS_GEOMETRY
 
     assert empty_handler.pedestal is None
     assert empty_handler.gain is None
@@ -50,7 +49,7 @@ def test_handler_set_gain(empty_handler):
     assert np.array_equal(empty_handler.gain, gain)
     assert empty_handler.gain.dtype == np.float32
     assert empty_handler.gain.ndim == 3
-    assert empty_handler.gain.shape == (4, *DATA_SHAPE)
+    assert empty_handler.gain.shape == (4, *DATA_SHAPE_RAW)
 
     empty_handler.gain = None
     assert empty_handler.gain is None
@@ -61,7 +60,7 @@ def test_handler_set_gain(empty_handler):
 
 def test_handler_set_gain_fail(empty_handler):
     # bad gain shape
-    gain_bad_shape = 100 * np.ones([1, *DATA_SHAPE]).astype(np.float32) + 1
+    gain_bad_shape = 100 * np.ones([1, *DATA_SHAPE_RAW]).astype(np.float32) + 1
 
     with pytest.raises(ValueError):
         empty_handler.gain = gain_bad_shape
@@ -73,7 +72,7 @@ def test_handler_set_pedestal(empty_handler):
     assert np.array_equal(empty_handler.pedestal, pedestal)
     assert empty_handler.pedestal.dtype == np.float32
     assert empty_handler.pedestal.ndim == 3
-    assert empty_handler.pedestal.shape == (4, *DATA_SHAPE)
+    assert empty_handler.pedestal.shape == (4, *DATA_SHAPE_RAW)
 
     empty_handler.pedestal = None
     assert empty_handler.pedestal is None
@@ -84,18 +83,18 @@ def test_handler_set_pedestal(empty_handler):
 
 def test_handler_set_pedestal_fail(empty_handler):
     # bad pedestal shape
-    pedestal_bad_shape = 60000 * np.ones([1, *DATA_SHAPE]).astype(np.float32)
+    pedestal_bad_shape = 60000 * np.ones([1, *DATA_SHAPE_RAW]).astype(np.float32)
 
     with pytest.raises(ValueError):
         empty_handler.pedestal = pedestal_bad_shape
 
 
 def test_handler_set_pixel_mask(empty_handler):
-    empty_handler.pixel_mask = pixel_mask_orig
+    empty_handler.pixel_mask = pixel_mask
 
     assert empty_handler.pixel_mask.dtype == np.int64
     assert empty_handler.pixel_mask.ndim == 2
-    assert empty_handler.pixel_mask.shape == DATA_SHAPE
+    assert empty_handler.pixel_mask.shape == DATA_SHAPE_RAW
 
     empty_handler.pixel_mask = None
     assert empty_handler.pixel_mask is None
@@ -128,54 +127,54 @@ def test_handler_can_convert(empty_handler):
 
 
 def test_handler_process_single_image(handler):
-    res = handler.process(image_single)
+    res = handler.process(image_single_raw)
 
     assert res.dtype == np.float32
     assert res.ndim == 2
-    assert res.shape == DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY
+    assert res.shape == DATA_SHAPE_GAPS_GEOMETRY
 
 
 def test_handler_process_single_image_no_gaps(handler):
-    res = handler.process(image_single, gap_pixels=False)
+    res = handler.process(image_single_raw, gap_pixels=False)
 
     assert res.dtype == np.float32
     assert res.ndim == 2
-    assert res.shape == DATA_SHAPE_WITH_GEOMETRY
+    assert res.shape == DATA_SHAPE_GEOMETRY
 
 
 def test_handler_process_single_image_no_geom(handler):
-    res = handler.process(image_single, geometry=False)
+    res = handler.process(image_single_raw, geometry=False)
 
     assert res.dtype == np.float32
     assert res.ndim == 2
-    assert res.shape == DATA_SHAPE_WITH_GAPS
+    assert res.shape == DATA_SHAPE_GAPS
 
 
 def test_handler_process_no_gaps_no_geom(handler):
-    res = handler.process(image_single, gap_pixels=False, geometry=False)
+    res = handler.process(image_single_raw, gap_pixels=False, geometry=False)
 
     assert res.dtype == np.float32
     assert res.ndim == 2
-    assert res.shape == DATA_SHAPE
+    assert res.shape == DATA_SHAPE_RAW
 
 
 def test_handler_process_empty_image_stack(handler):
-    stack = image_stack[:0]
+    stack = image_stack_raw[:0]
     res = handler.process(stack)
 
     assert res.dtype == np.float32
     assert res.ndim == 3
-    assert res.shape == (0, *DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY)
+    assert res.shape == (0, *DATA_SHAPE_GAPS_GEOMETRY)
 
 
 @pytest.mark.parametrize("stack_size", [1, 5])
 def test_handler_process_image_stack(handler, stack_size):
-    stack = image_stack[:stack_size]
+    stack = image_stack_raw[:stack_size]
     res = handler.process(stack)
 
     assert res.dtype == np.float32
     assert res.ndim == 3
-    assert res.shape == (stack_size, *DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY)
+    assert res.shape == (stack_size, *DATA_SHAPE_GAPS_GEOMETRY)
 
 
 @pytest.mark.parametrize("conversion", [True, False])
@@ -183,7 +182,7 @@ def test_handler_process_image_stack(handler, stack_size):
 @pytest.mark.parametrize("geometry", [True, False])
 def test_handler_process(handler, conversion, gap_pixels, geometry):
     res = handler.process(
-        image_single, conversion=conversion, gap_pixels=gap_pixels, geometry=geometry
+        image_single_raw, conversion=conversion, gap_pixels=gap_pixels, geometry=geometry
     )
 
     assert res.ndim == 2
@@ -193,13 +192,13 @@ def test_handler_process(handler, conversion, gap_pixels, geometry):
         assert res.dtype == np.uint16
 
     if gap_pixels and geometry:
-        assert res.shape == DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY
+        assert res.shape == DATA_SHAPE_GAPS_GEOMETRY
     elif not gap_pixels and geometry:
-        assert res.shape == DATA_SHAPE_WITH_GEOMETRY
+        assert res.shape == DATA_SHAPE_GEOMETRY
     elif gap_pixels and not geometry:
-        assert res.shape == DATA_SHAPE_WITH_GAPS
+        assert res.shape == DATA_SHAPE_GAPS
     elif not gap_pixels and not geometry:
-        assert res.shape == DATA_SHAPE
+        assert res.shape == DATA_SHAPE_RAW
 
 
 @pytest.mark.parametrize("gap_pixels", [True, False])
@@ -211,17 +210,17 @@ def test_handler_shaped_pixel_mask(handler, gap_pixels, geometry):
     assert res.dtype == bool
 
     if gap_pixels and geometry:
-        assert res.shape == DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY
+        assert res.shape == DATA_SHAPE_GAPS_GEOMETRY
     elif not gap_pixels and geometry:
-        assert res.shape == DATA_SHAPE_WITH_GEOMETRY
+        assert res.shape == DATA_SHAPE_GEOMETRY
     elif gap_pixels and not geometry:
-        assert res.shape == DATA_SHAPE_WITH_GAPS
+        assert res.shape == DATA_SHAPE_GAPS
     elif not gap_pixels and not geometry:
-        assert res.shape == DATA_SHAPE
+        assert res.shape == DATA_SHAPE_RAW
 
 
 def test_handler_get_gains(handler):
-    res = handler.get_gains(image_stack, mask=False, gap_pixels=False, geometry=False)
+    res = handler.get_gains(image_stack_raw, mask=False, gap_pixels=False, geometry=False)
 
     assert (res >= 0).all() and (res <= 3).all()
 
@@ -231,6 +230,6 @@ def test_handler_get_gains(handler):
     [np.float16, np.float32, np.float64, np.uint32, np.uint64, np.int16, np.int32, np.int64],
 )
 def test_handler_get_gains_fail(handler, dtype):
-    bad_data = image_stack.astype(dtype)
+    bad_data = image_stack_raw.astype(dtype)
     with pytest.raises(TypeError):
         handler.get_gains(bad_data, mask=False, gap_pixels=False, geometry=False)

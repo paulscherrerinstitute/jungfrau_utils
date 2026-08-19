@@ -5,13 +5,13 @@ import pytest
 from jungfrau_utils import JFDataHandler, StreamAdapter
 
 DETECTOR_NAME = "JF01T03V01"
-DATA_SHAPE = (3 * 512, 1024)
-DATA_SHAPE_WITH_GAPS = (3 * (512 + 2), 1024 + 6)
-DATA_SHAPE_WITH_GEOMETRY = (1100 + 512, 0 + 1024)
-DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY = (1100 + 512 + 2, 0 + 1024 + 6)
+DATA_SHAPE_RAW = (3 * 512, 1024)
+DATA_SHAPE_GAPS = (3 * (512 + 2), 1024 + 6)
+DATA_SHAPE_GEOMETRY = (1100 + 512, 0 + 1024)
+DATA_SHAPE_GAPS_GEOMETRY = (1100 + 512 + 2, 0 + 1024 + 6)
 
-image = np.arange(np.prod(DATA_SHAPE), dtype=np.uint16).reshape(DATA_SHAPE[::-1])
-image = np.ascontiguousarray(image.transpose())
+image_raw = np.arange(np.prod(DATA_SHAPE_RAW), dtype=np.uint16).reshape(DATA_SHAPE_RAW[::-1])
+image_raw = np.ascontiguousarray(image_raw.transpose())
 
 
 @pytest.fixture(name="gain_file", scope="module")
@@ -19,7 +19,7 @@ def _gain_file(tmpdir_factory):
     gain_filename = tmpdir_factory.mktemp("data").join("gains.h5")
 
     with h5py.File(gain_filename, "w") as h5f:
-        h5f["/gains"] = 10 * np.ones((4, *DATA_SHAPE))
+        h5f["/gains"] = 10 * np.ones((4, *DATA_SHAPE_RAW))
 
     return gain_filename
 
@@ -39,8 +39,8 @@ def _pedestal_file(tmpdir_factory):
     pedestal_filename = tmpdir_factory.mktemp("data").join("gains.h5")
 
     with h5py.File(pedestal_filename, "w") as h5f:
-        h5f["/gains"] = np.ones((4, *DATA_SHAPE))
-        h5f["/pixel_mask"] = np.random.randint(2, size=DATA_SHAPE, dtype=np.int64)
+        h5f["/gains"] = np.ones((4, *DATA_SHAPE_RAW))
+        h5f["/pixel_mask"] = np.random.randint(2, size=DATA_SHAPE_RAW, dtype=np.int64)
 
     return pedestal_filename
 
@@ -51,7 +51,7 @@ def _bad_pedestal_file(tmpdir_factory):
 
     with h5py.File(pedestal_filename, "w") as h5f:
         h5f["/gains"] = np.ones((4, 2 * 512, 1024))
-        h5f["/pixel_mask"] = np.random.randint(2, size=DATA_SHAPE, dtype=np.int64)
+        h5f["/pixel_mask"] = np.random.randint(2, size=DATA_SHAPE_RAW, dtype=np.int64)
 
     return pedestal_filename
 
@@ -67,7 +67,7 @@ def _stream_handler():
 def test_stream_set_detector_name(stream_adapter, detector_name):
     metadata = {"detector_name": detector_name}
 
-    stream_adapter.process(image, metadata)
+    stream_adapter.process(image_raw, metadata)
 
     assert isinstance(stream_adapter.handler, JFDataHandler)
 
@@ -76,7 +76,7 @@ def test_stream_set_detector_name(stream_adapter, detector_name):
 def test_stream_set_detector_name_empty(stream_adapter, detector_name):
     metadata = {"detector_name": detector_name}
 
-    stream_adapter.process(image, metadata)
+    stream_adapter.process(image_raw, metadata)
 
     assert stream_adapter.handler is None
 
@@ -85,7 +85,7 @@ def test_stream_set_detector_name_empty(stream_adapter, detector_name):
 def test_stream_set_detector_name_fail(stream_adapter, caplog, detector_name):
     metadata = {"detector_name": detector_name}
 
-    res = stream_adapter.process(image, metadata)
+    res = stream_adapter.process(image_raw, metadata)
 
     assert "Error creating data handler" in caplog.text
     assert res.dtype == np.dtype(np.uint16)
@@ -98,7 +98,7 @@ def test_stream_gain_file_fail(stream_adapter, caplog, bad_gain_file, pedestal_f
         "pedestal_file": pedestal_file,
     }
 
-    res = stream_adapter.process(image, metadata)
+    res = stream_adapter.process(image_raw, metadata)
 
     assert "Error loading gain file" in caplog.text
     assert res.dtype == np.dtype(np.uint16)
@@ -111,7 +111,7 @@ def test_stream_pedestal_file_fail(stream_adapter, caplog, gain_file, bad_pedest
         "pedestal_file": bad_pedestal_file,
     }
 
-    res = stream_adapter.process(image, metadata)
+    res = stream_adapter.process(image_raw, metadata)
 
     assert "Error loading pedestal file" in caplog.text
     assert res.dtype == np.dtype(np.uint16)
@@ -124,10 +124,10 @@ def test_stream_process(stream_adapter, gain_file, pedestal_file):
         "pedestal_file": pedestal_file,
     }
 
-    res = stream_adapter.process(image, metadata)
+    res = stream_adapter.process(image_raw, metadata)
 
     assert res.dtype == np.dtype(np.float32)
-    assert res.shape == DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY
+    assert res.shape == DATA_SHAPE_GAPS_GEOMETRY
 
 
 @pytest.mark.parametrize("daq_rec", [0, 1])
@@ -139,11 +139,11 @@ def test_stream_highgain(stream_adapter, gain_file, pedestal_file, daq_rec):
         "daq_rec": daq_rec,
     }
 
-    res = stream_adapter.process(image, metadata)
+    res = stream_adapter.process(image_raw, metadata)
 
     assert stream_adapter.handler.highgain == bool(daq_rec & 0b1)
     assert res.dtype == np.dtype(np.float32)
-    assert res.shape == DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY
+    assert res.shape == DATA_SHAPE_GAPS_GEOMETRY
 
 
 def test_stream_module_map(stream_adapter, gain_file, pedestal_file):
@@ -158,4 +158,4 @@ def test_stream_module_map(stream_adapter, gain_file, pedestal_file):
     res = stream_adapter.process(data, metadata)
 
     assert res.dtype == np.dtype(np.float32)
-    assert res.shape == DATA_SHAPE_WITH_GAPS_WITH_GEOMETRY
+    assert res.shape == DATA_SHAPE_GAPS_GEOMETRY
