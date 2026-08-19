@@ -33,9 +33,6 @@ image_single_mask = image_stack_mask[0]
 
 MM_DATA_SHAPE_RAW = (2 * 512, 1024)
 MM_DATA_SHAPE_GAPS = (2 * (512 + 2), 1024 + 6)
-mm_image_single_raw = image_single_raw[-2 * 512 :, :]
-mm_image_single_mask = image_single_mask[-2 * 512 :, :]
-mm_pixel_mask = pixel_mask_bool[-2 * 512 :, :]
 
 
 @pytest.mark.parametrize(
@@ -304,7 +301,9 @@ def test_handler_process_mm_all(handler, conversion, mask, gap_pixels, geometry,
 
 @pytest.mark.parametrize("gap_pixels", [True, False])
 @pytest.mark.parametrize("geometry", [True, False])
-def test_handler_process_mm_missing(handler, gap_pixels, geometry):
+def test_handler_process_mm_missing(
+    handler, mm_image_single_raw, mm_image_single_mask, gap_pixels, geometry
+):
     handler.module_map = np.array([-1, 0, 1])
 
     res = handler.process(mm_image_single_raw, gap_pixels=gap_pixels, geometry=geometry)
@@ -335,7 +334,7 @@ def test_handler_process_mm_missing(handler, gap_pixels, geometry):
 
 @pytest.mark.parametrize("gap_pixels", [True, False])
 @pytest.mark.parametrize("geometry", [True, False])
-def test_handler_process_mm_missing_full(handler, gap_pixels, geometry):
+def test_handler_process_mm_missing_full(handler, mm_image_single_mask, gap_pixels, geometry):
     handler.module_map = np.array([-1, 0, 1])
 
     res = handler.process(image_single_raw, gap_pixels=gap_pixels, geometry=geometry)
@@ -393,7 +392,7 @@ def test_handler_shaped_pixel_mask(handler, gap_pixels, geometry, module_map):
 
 @pytest.mark.parametrize("gap_pixels", [True, False])
 @pytest.mark.parametrize("geometry", [True, False])
-def test_handler_shaped_pixel_mask_mm_missing(handler, gap_pixels, geometry):
+def test_handler_shaped_pixel_mask_mm_missing(handler, mm_pixel_mask, gap_pixels, geometry):
     handler.module_map = np.array([-1, 0, 1])
 
     res = np.invert(handler.get_pixel_mask(gap_pixels=gap_pixels, geometry=geometry))

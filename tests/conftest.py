@@ -28,3 +28,18 @@ def _handler(empty_handler, gain_array, pedestal_array, request):
     empty_handler.pixel_mask = request.module.pixel_mask
 
     return empty_handler
+
+
+@pytest.fixture(name="mm_image_single_raw", scope="module")
+def _mm_image_single_raw(request):
+    return request.module.image_single_raw[-2 * 512 :, :]
+
+
+@pytest.fixture(name="mm_image_single_mask", scope="module")
+def _mm_image_single_mask(request):
+    return request.module.image_single_mask[-2 * 512 :, :]
+
+
+@pytest.fixture(name="mm_pixel_mask", scope="module")
+def _mm_pixel_mask(request):
+    return request.module.pixel_mask_bool[-2 * 512 :, :]
