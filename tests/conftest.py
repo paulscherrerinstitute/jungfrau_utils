@@ -43,3 +43,33 @@ def _mm_image_single_mask(request):
 @pytest.fixture(name="mm_pixel_mask", scope="module")
 def _mm_pixel_mask(request):
     return request.module.pixel_mask_bool[-2 * 512 :, :]
+
+
+# Specific to JF02T09V02
+@pytest.fixture(name="image_stack_geom", scope="module")
+def _image_stack_geom(request):
+    image_stack = request.module.image_stack
+    shape = image_stack.shape
+    geom = np.empty((shape[0], 512, 9 * 1024), dtype=image_stack.dtype)
+    for i in range(9):
+        module = image_stack[:, i * 512 : (i + 1) * 512, :]
+        module = np.rot90(module, 2, axes=(1, 2))
+        geom[:, :, i * 1024 : (i + 1) * 1024] = module
+    return geom
+
+
+# Specific to JF02T09V02
+@pytest.fixture(name="pixel_mask_geom", scope="module")
+def _pixel_mask_geom(request):
+    pixel_mask_bool = request.module.pixel_mask_bool
+    geom = np.empty((512, 9 * 1024), dtype=bool)
+    for i in range(9):
+        module = pixel_mask_bool[i * 512 : (i + 1) * 512, :]
+        module = np.rot90(module, 2)
+        geom[:, i * 1024 : (i + 1) * 1024] = module
+    return geom
+
+
+@pytest.fixture(name="image_single_geom", scope="module")
+def _image_single_geom(image_stack_geom):
+    return image_stack_geom[0]

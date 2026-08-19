@@ -21,21 +21,8 @@ image_stack_raw = np.ascontiguousarray(image_stack_raw.transpose(2, 1, 0))
 image_stack = ((image_stack_raw & 0b11111111111111).astype(np.float32) - 1) / 10
 image_stack[:, pixel_mask_bool] = 0
 
-image_stack_geom = np.empty(shape=(5, 512, 9 * 1024))
-for i in range(9):
-    module = image_stack[:, i * 512 : (i + 1) * 512, :]
-    module = np.rot90(module, 2, axes=(1, 2))
-    image_stack_geom[:, :, i * 1024 : (i + 1) * 1024] = module
-
-pixel_mask_geom = np.empty(shape=(512, 9 * 1024), dtype=bool)
-for i in range(9):
-    pixel_mask_module = pixel_mask_bool[i * 512 : (i + 1) * 512, :]
-    pixel_mask_module = np.rot90(pixel_mask_module, 2)
-    pixel_mask_geom[:, i * 1024 : (i + 1) * 1024] = pixel_mask_module
-
 image_single_raw = image_stack_raw[0]
 image_single = image_stack[0]
-image_single_geom = image_stack_geom[0]
 
 
 @pytest.mark.parametrize(
@@ -138,7 +125,7 @@ def test_handler_can_convert(empty_handler, gain_array, pedestal_array):
     assert empty_handler.can_convert() is True
 
 
-def test_handler_process_single_image(handler):
+def test_handler_process_single_image(handler, image_single_geom):
     res = handler.process(image_single_raw)
 
     assert res.dtype == np.float32
@@ -152,7 +139,7 @@ def test_handler_process_single_image(handler):
     assert np.allclose(res[-256:, -256:], image_single_geom[-256:, -256:])
 
 
-def test_handler_process_single_image_no_gaps(handler):
+def test_handler_process_single_image_no_gaps(handler, image_single_geom):
     res = handler.process(image_single_raw, gap_pixels=False)
 
     assert res.dtype == np.float32
@@ -199,7 +186,7 @@ def test_handler_process_empty_image_stack(handler):
 
 
 @pytest.mark.parametrize("stack_size", [1, 5])
-def test_handler_process_image_stack(handler, stack_size):
+def test_handler_process_image_stack(handler, image_stack_geom, stack_size):
     stack = image_stack_raw[:stack_size]
     res = handler.process(stack)
 
@@ -240,7 +227,7 @@ def test_handler_process(handler, conversion, gap_pixels, geometry):
 
 @pytest.mark.parametrize("gap_pixels", [True, False])
 @pytest.mark.parametrize("geometry", [True, False])
-def test_handler_shaped_pixel_mask(handler, gap_pixels, geometry):
+def test_handler_shaped_pixel_mask(handler, pixel_mask_geom, gap_pixels, geometry):
     res = np.invert(handler.get_pixel_mask(gap_pixels=gap_pixels, geometry=geometry))
 
     assert res.ndim == 2
