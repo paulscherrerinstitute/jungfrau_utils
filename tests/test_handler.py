@@ -10,8 +10,6 @@ DATA_SHAPE_GAPS = (3 * (512 + 2), 1024 + 6)
 DATA_SHAPE_GEOMETRY = (1100 + 512, 0 + 1024)
 DATA_SHAPE_GAPS_GEOMETRY = (1100 + 512 + 2, 0 + 1024 + 6)
 
-pedestal = np.ones((4, *DATA_SHAPE_RAW)).astype(np.float32)
-gain = 10 * np.ones((4, *DATA_SHAPE_RAW)).astype(np.float32)
 pixel_mask = np.random.randint(2, size=DATA_SHAPE_RAW, dtype=np.int64)
 pixel_mask_bool = pixel_mask.astype(bool, copy=True)
 
@@ -57,10 +55,10 @@ def test_handler_init(empty_handler):
     assert empty_handler.pixel_mask is None
 
 
-def test_handler_set_gain(empty_handler):
-    empty_handler.gain = gain
+def test_handler_set_gain(empty_handler, gain_array):
+    empty_handler.gain = gain_array
 
-    assert np.array_equal(empty_handler.gain, gain)
+    assert np.array_equal(empty_handler.gain, gain_array)
     assert empty_handler.gain.dtype == np.float32
     assert empty_handler.gain.ndim == 3
     assert empty_handler.gain.shape == (4, *DATA_SHAPE_RAW)
@@ -80,10 +78,10 @@ def test_handler_set_gain_fail(empty_handler):
         empty_handler.gain = gain_bad_shape
 
 
-def test_handler_set_pedestal(empty_handler):
-    empty_handler.pedestal = pedestal
+def test_handler_set_pedestal(empty_handler, pedestal_array):
+    empty_handler.pedestal = pedestal_array
 
-    assert np.array_equal(empty_handler.pedestal, pedestal)
+    assert np.array_equal(empty_handler.pedestal, pedestal_array)
     assert empty_handler.pedestal.dtype == np.float32
     assert empty_handler.pedestal.ndim == 3
     assert empty_handler.pedestal.shape == (4, *DATA_SHAPE_RAW)
@@ -146,19 +144,19 @@ def test_handler_set_module_map_value_error(empty_handler, mm_value):
         empty_handler.module_map = mm_value
 
 
-def test_handler_can_convert(empty_handler):
+def test_handler_can_convert(empty_handler, gain_array, pedestal_array):
     assert empty_handler.can_convert() is False
-    empty_handler.pedestal = pedestal
+    empty_handler.pedestal = pedestal_array
     assert empty_handler.can_convert() is False
-    empty_handler.gain = gain
+    empty_handler.gain = gain_array
     assert empty_handler.can_convert() is True
     empty_handler.pedestal = None
     assert empty_handler.can_convert() is False
-    empty_handler.pedestal = pedestal
+    empty_handler.pedestal = pedestal_array
     assert empty_handler.can_convert() is True
     empty_handler.gain = None
     assert empty_handler.can_convert() is False
-    empty_handler.gain = gain
+    empty_handler.gain = gain_array
     assert empty_handler.can_convert() is True
 
 
