@@ -20,18 +20,11 @@ image_stack_raw = np.arange(np.prod(STACK_SHAPE_RAW), dtype=np.uint16).reshape(
 )
 image_stack_raw = np.ascontiguousarray(image_stack_raw.transpose(2, 1, 0))
 
-image_stack_mask = image_stack_raw.copy()
-image_stack_mask[:, pixel_mask_bool] = 0
-image_single_mask = image_stack_mask[0]
 
 image_stack = ((image_stack_raw & 0b11111111111111).astype(np.float32) - 1) / 10
 
 image_stack_mask = image_stack.copy()
 image_stack_mask[:, pixel_mask_bool] = 0
-
-image_single_raw = image_stack_raw[0]
-image_single = image_stack[0]
-image_single_mask = image_stack_mask[0]
 
 
 @pytest.mark.parametrize(
@@ -136,7 +129,7 @@ def test_handler_can_convert(empty_handler, gain_array, pedestal_array):
     assert empty_handler.can_convert() is True
 
 
-def test_handler_process_single_image(handler):
+def test_handler_process_single_image(handler, image_single_raw):
     with pytest.warns(RuntimeWarning):
         res = handler.process(image_single_raw)
 
@@ -145,7 +138,7 @@ def test_handler_process_single_image(handler):
     assert res.shape == DATA_SHAPE_GAPS_GEOMETRY
 
 
-def test_handler_process_single_image_no_gaps(handler):
+def test_handler_process_single_image_no_gaps(handler, image_single_raw):
     res = handler.process(image_single_raw, gap_pixels=False)
 
     assert res.dtype == np.float32
@@ -153,7 +146,7 @@ def test_handler_process_single_image_no_gaps(handler):
     assert res.shape == DATA_SHAPE_GEOMETRY
 
 
-def test_handler_process_single_image_no_geom(handler):
+def test_handler_process_single_image_no_geom(handler, image_single_raw):
     with pytest.warns(RuntimeWarning):
         res = handler.process(image_single_raw, geometry=False)
 
@@ -162,7 +155,7 @@ def test_handler_process_single_image_no_geom(handler):
     assert res.shape == DATA_SHAPE_GAPS
 
 
-def test_handler_process_single_image_no_mask(handler):
+def test_handler_process_single_image_no_mask(handler, image_single_raw):
     with pytest.warns(RuntimeWarning):
         res = handler.process(image_single_raw, mask=False)
 
@@ -171,7 +164,7 @@ def test_handler_process_single_image_no_mask(handler):
     assert res.shape == DATA_SHAPE_GAPS_GEOMETRY
 
 
-def test_handler_process_no_gaps_no_geom(handler):
+def test_handler_process_no_gaps_no_geom(handler, image_single_raw, image_single_mask):
     res = handler.process(image_single_raw, gap_pixels=False, geometry=False)
 
     assert res.dtype == np.float32
@@ -206,7 +199,7 @@ def test_handler_process_image_stack(handler, stack_size):
 @pytest.mark.parametrize("mask", [True, False])
 @pytest.mark.parametrize("gap_pixels", [True, False])
 @pytest.mark.parametrize("geometry", [True, False])
-def test_handler_process(handler, conversion, mask, gap_pixels, geometry):
+def test_handler_process(handler, image_single_raw, conversion, mask, gap_pixels, geometry):
     if gap_pixels:
         with pytest.warns(RuntimeWarning):
             res = handler.process(

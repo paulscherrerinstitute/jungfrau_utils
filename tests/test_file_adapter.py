@@ -28,10 +28,6 @@ image_stack = ((image_stack_raw & 0b11111111111111).astype(np.float32) - 1) / 10
 image_stack_mask = image_stack.copy()
 image_stack_mask[:, pixel_mask_bool] = 0
 
-image_single_raw = image_stack_raw[0]
-image_single = image_stack[0]
-image_single_mask = image_stack_mask[0]
-
 stack_index = [0, 3, 5]
 
 
@@ -83,7 +79,7 @@ def test_file_adapter(file_adapter, gain_file, pedestal_file):
     assert file_adapter.pedestal_file == pedestal_file
 
 
-def test_file_get_index_image(file_adapter):
+def test_file_get_index_image(file_adapter, image_single_mask):
     res = file_adapter[0]
 
     assert res.dtype == np.dtype(np.float32)

@@ -20,8 +20,6 @@ image_stack_raw = np.arange(np.prod(STACK_SHAPE_RAW), dtype=np.uint16).reshape(
 )
 image_stack_raw = np.ascontiguousarray(image_stack_raw.transpose(2, 1, 0))
 
-image_single_raw = image_stack_raw[0]
-
 
 @pytest.mark.parametrize(
     "detector_name", ["unknown_detector_name", 1, None, "", "JF00T00", "JF00T00V01"]
@@ -124,7 +122,7 @@ def test_handler_can_convert(empty_handler, gain_array, pedestal_array):
     assert empty_handler.can_convert() is True
 
 
-def test_handler_process_single_image(handler):
+def test_handler_process_single_image(handler, image_single_raw):
     res = handler.process(image_single_raw)
 
     assert res.dtype == np.float32
@@ -132,7 +130,7 @@ def test_handler_process_single_image(handler):
     assert res.shape == DATA_SHAPE_GAPS_GEOMETRY
 
 
-def test_handler_process_single_image_no_gaps(handler):
+def test_handler_process_single_image_no_gaps(handler, image_single_raw):
     res = handler.process(image_single_raw, gap_pixels=False)
 
     assert res.dtype == np.float32
@@ -140,7 +138,7 @@ def test_handler_process_single_image_no_gaps(handler):
     assert res.shape == DATA_SHAPE_GEOMETRY
 
 
-def test_handler_process_single_image_no_geom(handler):
+def test_handler_process_single_image_no_geom(handler, image_single_raw):
     res = handler.process(image_single_raw, geometry=False)
 
     assert res.dtype == np.float32
@@ -148,7 +146,7 @@ def test_handler_process_single_image_no_geom(handler):
     assert res.shape == DATA_SHAPE_GAPS
 
 
-def test_handler_process_no_gaps_no_geom(handler):
+def test_handler_process_no_gaps_no_geom(handler, image_single_raw):
     res = handler.process(image_single_raw, gap_pixels=False, geometry=False)
 
     assert res.dtype == np.float32
@@ -178,7 +176,7 @@ def test_handler_process_image_stack(handler, stack_size):
 @pytest.mark.parametrize("conversion", [True, False])
 @pytest.mark.parametrize("gap_pixels", [True, False])
 @pytest.mark.parametrize("geometry", [True, False])
-def test_handler_process(handler, conversion, gap_pixels, geometry):
+def test_handler_process(handler, image_single_raw, conversion, gap_pixels, geometry):
     res = handler.process(
         image_single_raw, conversion=conversion, gap_pixels=gap_pixels, geometry=geometry
     )

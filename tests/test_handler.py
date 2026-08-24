@@ -20,16 +20,11 @@ image_stack_raw = np.ascontiguousarray(image_stack_raw.transpose(2, 1, 0))
 
 image_stack_raw_mask = image_stack_raw.copy()
 image_stack_raw_mask[:, pixel_mask_bool] = 0
-image_single_raw_mask = image_stack_raw_mask[0]
 
 image_stack = ((image_stack_raw & 0b11111111111111).astype(np.float32) - 1) / 10
 
 image_stack_mask = image_stack.copy()
 image_stack_mask[:, pixel_mask_bool] = 0
-
-image_single_raw = image_stack_raw[0]
-image_single = image_stack[0]
-image_single_mask = image_stack_mask[0]
 
 MM_DATA_SHAPE_RAW = (2 * 512, 1024)
 MM_DATA_SHAPE_GAPS = (2 * (512 + 2), 1024 + 6)
@@ -157,7 +152,7 @@ def test_handler_can_convert(empty_handler, gain_array, pedestal_array):
     assert empty_handler.can_convert() is True
 
 
-def test_handler_process_single_image(handler):
+def test_handler_process_single_image(handler, image_single_raw, image_single_mask):
     res = handler.process(image_single_raw)
 
     assert res.dtype == np.float32
@@ -171,7 +166,7 @@ def test_handler_process_single_image(handler):
     assert np.allclose(res[-256:, -256:], image_single_mask[-256:, -256:])
 
 
-def test_handler_process_single_image_no_gaps(handler):
+def test_handler_process_single_image_no_gaps(handler, image_single_raw, image_single_mask):
     res = handler.process(image_single_raw, gap_pixels=False)
 
     assert res.dtype == np.float32
@@ -185,7 +180,7 @@ def test_handler_process_single_image_no_gaps(handler):
     assert np.allclose(res[-256:, -256:], image_single_mask[-256:, -256:])
 
 
-def test_handler_process_single_image_no_geom(handler):
+def test_handler_process_single_image_no_geom(handler, image_single_raw, image_single_mask):
     res = handler.process(image_single_raw, geometry=False)
 
     assert res.dtype == np.float32
@@ -199,7 +194,7 @@ def test_handler_process_single_image_no_geom(handler):
     assert np.allclose(res[-256:, -256:], image_single_mask[-256:, -256:])
 
 
-def test_handler_process_single_image_no_mask(handler):
+def test_handler_process_single_image_no_mask(handler, image_single_raw, image_single):
     res = handler.process(image_single_raw, mask=False)
 
     assert res.dtype == np.float32
@@ -213,7 +208,7 @@ def test_handler_process_single_image_no_mask(handler):
     assert np.allclose(res[-256:, -256:], image_single[-256:, -256:])
 
 
-def test_handler_process_no_gaps_no_geom(handler):
+def test_handler_process_no_gaps_no_geom(handler, image_single_raw, image_single_mask):
     res = handler.process(image_single_raw, gap_pixels=False, geometry=False)
 
     assert res.dtype == np.float32
@@ -252,7 +247,18 @@ def test_handler_process_image_stack(handler, stack_size):
 @pytest.mark.parametrize("gap_pixels", [True, False])
 @pytest.mark.parametrize("geometry", [True, False])
 @pytest.mark.parametrize("module_map", [None, np.array([0, 1, 2])])
-def test_handler_process_mm_all(handler, conversion, mask, gap_pixels, geometry, module_map):
+def test_handler_process_mm_all(
+    handler,
+    image_single_raw,
+    image_single_raw_mask,
+    image_single,
+    image_single_mask,
+    conversion,
+    mask,
+    gap_pixels,
+    geometry,
+    module_map,
+):
     handler.module_map = module_map
 
     res = handler.process(
@@ -334,7 +340,9 @@ def test_handler_process_mm_missing(
 
 @pytest.mark.parametrize("gap_pixels", [True, False])
 @pytest.mark.parametrize("geometry", [True, False])
-def test_handler_process_mm_missing_full(handler, mm_image_single_mask, gap_pixels, geometry):
+def test_handler_process_mm_missing_full(
+    handler, image_single_raw, mm_image_single_mask, gap_pixels, geometry
+):
     handler.module_map = np.array([-1, 0, 1])
 
     res = handler.process(image_single_raw, gap_pixels=gap_pixels, geometry=geometry)

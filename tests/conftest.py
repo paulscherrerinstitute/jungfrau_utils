@@ -30,14 +30,34 @@ def _handler(empty_handler, gain_array, pedestal_array, request):
     return empty_handler
 
 
+@pytest.fixture(name="image_single_raw", scope="module")
+def _image_single_raw(request):
+    return request.module.image_stack_raw[0]
+
+
+@pytest.fixture(name="image_single_raw_mask", scope="module")
+def _image_single_raw_mask(request):
+    return request.module.image_stack_raw_mask[0]
+
+
+@pytest.fixture(name="image_single", scope="module")
+def _image_single(request):
+    return request.module.image_stack[0]
+
+
+@pytest.fixture(name="image_single_mask", scope="module")
+def _image_single_mask(request):
+    return request.module.image_stack_mask[0]
+
+
 @pytest.fixture(name="mm_image_single_raw", scope="module")
-def _mm_image_single_raw(request):
-    return request.module.image_single_raw[-2 * 512 :, :]
+def _mm_image_single_raw(image_single_raw):
+    return image_single_raw[-2 * 512 :, :]
 
 
 @pytest.fixture(name="mm_image_single_mask", scope="module")
-def _mm_image_single_mask(request):
-    return request.module.image_single_mask[-2 * 512 :, :]
+def _mm_image_single_mask(image_single_mask):
+    return image_single_mask[-2 * 512 :, :]
 
 
 @pytest.fixture(name="mm_pixel_mask", scope="module")
