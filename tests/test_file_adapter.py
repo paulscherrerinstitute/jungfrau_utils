@@ -15,9 +15,6 @@ DATA_SHAPE_GAPS_GEOMETRY = (1100 + 512 + 2, 0 + 1024 + 6)
 IMAGE_SHAPE = DATA_SHAPE_GAPS_GEOMETRY
 STACK_IMAGE_SHAPE = (3, *DATA_SHAPE_GAPS_GEOMETRY)
 
-pixel_mask = np.random.randint(2, size=DATA_SHAPE_RAW, dtype=np.int64)
-pixel_mask_bool = pixel_mask.astype(bool, copy=True)
-
 stack_index = [0, 3, 5]
 
 
@@ -32,7 +29,7 @@ def _gain_file(tmpdir_factory):
 
 
 @pytest.fixture(name="pedestal_file", scope="module")
-def _pedestal_file(tmpdir_factory):
+def _pedestal_file(tmpdir_factory, pixel_mask):
     pedestal_file = tmpdir_factory.mktemp("data").join("pedestal.h5")
 
     with h5py.File(pedestal_file, "w") as h5f:

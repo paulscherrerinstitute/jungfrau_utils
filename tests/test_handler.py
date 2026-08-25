@@ -10,9 +10,6 @@ DATA_SHAPE_GAPS = (3 * (512 + 2), 1024 + 6)
 DATA_SHAPE_GEOMETRY = (1100 + 512, 0 + 1024)
 DATA_SHAPE_GAPS_GEOMETRY = (1100 + 512 + 2, 0 + 1024 + 6)
 
-pixel_mask = np.random.randint(2, size=DATA_SHAPE_RAW, dtype=np.int64)
-pixel_mask_bool = pixel_mask.astype(bool, copy=True)
-
 MM_DATA_SHAPE_RAW = (2 * 512, 1024)
 MM_DATA_SHAPE_GAPS = (2 * (512 + 2), 1024 + 6)
 
@@ -80,7 +77,7 @@ def test_handler_set_pedestal_fail(empty_handler):
         empty_handler.pedestal = pedestal_bad_shape
 
 
-def test_handler_set_pixel_mask(empty_handler):
+def test_handler_set_pixel_mask(empty_handler, pixel_mask):
     empty_handler.pixel_mask = pixel_mask
 
     assert empty_handler.pixel_mask.dtype == np.int64
@@ -361,7 +358,7 @@ def test_handler_process_mm_missing_full(
 @pytest.mark.parametrize("gap_pixels", [True, False])
 @pytest.mark.parametrize("geometry", [True, False])
 @pytest.mark.parametrize("module_map", [None, np.array([0, 1, 2])])
-def test_handler_shaped_pixel_mask(handler, gap_pixels, geometry, module_map):
+def test_handler_shaped_pixel_mask(handler, pixel_mask_bool, gap_pixels, geometry, module_map):
     handler.module_map = module_map
 
     res = np.invert(handler.get_pixel_mask(gap_pixels=gap_pixels, geometry=geometry))

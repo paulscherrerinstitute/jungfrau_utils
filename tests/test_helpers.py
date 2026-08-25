@@ -7,9 +7,6 @@ from jungfrau_utils.helpers import reverse_pixel_mask
 DETECTOR_NAME = "JF01T03V01"
 DATA_SHAPE_RAW = (3 * 512, 1024)
 
-pixel_mask = np.random.randint(2, size=DATA_SHAPE_RAW, dtype=np.int64)
-pixel_mask_bool = pixel_mask.astype(bool, copy=True)
-
 STRIPSEL_DETECTOR_NAME = "JF12T04V01"
 STRIPSEL_DATA_SHAPE_RAW = (4 * 512, 1024)
 
@@ -19,7 +16,7 @@ stripsel_pixel_mask_bool = stripsel_pixel_mask.astype(bool, copy=True)
 
 
 @pytest.fixture(name="handler", scope="function")
-def _handler():
+def _handler(pixel_mask):
     handler = JFDataHandler(DETECTOR_NAME)
     handler.pixel_mask = pixel_mask
 
@@ -36,7 +33,7 @@ def _stripsel_handler():
 
 @pytest.mark.parametrize("gap_pixels", [True, False])
 @pytest.mark.parametrize("geometry", [True, False])
-def test_reverse_pixel_mask(handler, gap_pixels, geometry):
+def test_reverse_pixel_mask(handler, pixel_mask_bool, gap_pixels, geometry):
     processed_mask = handler.get_pixel_mask(gap_pixels=gap_pixels, geometry=geometry)
     reversed_pixel_mask = reverse_pixel_mask(DETECTOR_NAME, processed_mask, gap_pixels, geometry)
 
