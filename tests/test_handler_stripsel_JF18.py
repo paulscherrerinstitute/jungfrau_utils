@@ -15,17 +15,6 @@ DATA_SHAPE_GAPS_GEOMETRY = DATA_SHAPE_GEOMETRY
 pixel_mask = np.random.randint(2, size=DATA_SHAPE_RAW, dtype=np.int64)
 pixel_mask_bool = pixel_mask.astype(bool, copy=True)
 
-image_stack_raw = np.arange(np.prod(STACK_SHAPE_RAW), dtype=np.uint16).reshape(
-    STACK_SHAPE_RAW[::-1]
-)
-image_stack_raw = np.ascontiguousarray(image_stack_raw.transpose(2, 1, 0))
-
-
-image_stack = ((image_stack_raw & 0b11111111111111).astype(np.float32) - 1) / 10
-
-image_stack_mask = image_stack.copy()
-image_stack_mask[:, pixel_mask_bool] = 0
-
 
 @pytest.mark.parametrize(
     "detector_name", ["unknown_detector_name", 1, None, "", "JF00T00", "JF00T00V01"]
@@ -173,7 +162,7 @@ def test_handler_process_no_gaps_no_geom(handler, image_single_raw, image_single
     assert np.allclose(res, image_single_mask)
 
 
-def test_handler_process_empty_image_stack(handler):
+def test_handler_process_empty_image_stack(handler, image_stack_raw):
     stack = image_stack_raw[:0]
     with pytest.warns(RuntimeWarning):
         res = handler.process(stack)
@@ -184,7 +173,7 @@ def test_handler_process_empty_image_stack(handler):
 
 
 @pytest.mark.parametrize("stack_size", [1, 5])
-def test_handler_process_image_stack(handler, stack_size):
+def test_handler_process_image_stack(handler, image_stack_raw, stack_size):
     stack = image_stack_raw[:stack_size]
 
     with pytest.warns(RuntimeWarning):
@@ -256,7 +245,7 @@ def test_handler_shaped_pixel_mask(handler, gap_pixels, geometry):
         assert res.shape == DATA_SHAPE_RAW
 
 
-def test_handler_get_gains(handler):
+def test_handler_get_gains(handler, image_stack_raw):
     res = handler.get_gains(image_stack_raw, mask=False, gap_pixels=False, geometry=False)
 
     assert (res >= 0).all() and (res <= 3).all()
@@ -266,7 +255,7 @@ def test_handler_get_gains(handler):
     "dtype",
     [np.float16, np.float32, np.float64, np.uint32, np.uint64, np.int16, np.int32, np.int64],
 )
-def test_handler_get_gains_fail(handler, dtype):
+def test_handler_get_gains_fail(handler, image_stack_raw, dtype):
     bad_data = image_stack_raw.astype(dtype)
     with pytest.raises(TypeError):
         handler.get_gains(bad_data, mask=False, gap_pixels=False, geometry=False)

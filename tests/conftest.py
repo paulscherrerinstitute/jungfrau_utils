@@ -30,24 +30,51 @@ def _handler(empty_handler, gain_array, pedestal_array, request):
     return empty_handler
 
 
+@pytest.fixture(name="image_stack_raw", scope="module")
+def _image_stack_raw(request):
+    stack = np.arange(np.prod(request.module.STACK_SHAPE_RAW), dtype=np.uint16).reshape(
+        request.module.STACK_SHAPE_RAW[::-1]
+    )
+    return np.ascontiguousarray(stack.transpose(2, 1, 0))
+
+
+@pytest.fixture(name="image_stack_raw_mask", scope="module")
+def _image_stack_raw_mask(image_stack_raw, request):
+    masked = image_stack_raw.copy()
+    masked[:, request.module.pixel_mask_bool] = 0
+    return masked
+
+
+@pytest.fixture(name="image_stack", scope="module")
+def _image_stack(image_stack_raw):
+    return ((image_stack_raw & 0b11111111111111).astype(np.float32) - 1) / 10
+
+
+@pytest.fixture(name="image_stack_mask", scope="module")
+def _image_stack_mask(image_stack, request):
+    masked = image_stack.copy()
+    masked[:, request.module.pixel_mask_bool] = 0
+    return masked
+
+
 @pytest.fixture(name="image_single_raw", scope="module")
-def _image_single_raw(request):
-    return request.module.image_stack_raw[0]
+def _image_single_raw(image_stack_raw):
+    return image_stack_raw[0]
 
 
 @pytest.fixture(name="image_single_raw_mask", scope="module")
-def _image_single_raw_mask(request):
-    return request.module.image_stack_raw_mask[0]
+def _image_single_raw_mask(image_stack_raw_mask):
+    return image_stack_raw_mask[0]
 
 
 @pytest.fixture(name="image_single", scope="module")
-def _image_single(request):
-    return request.module.image_stack[0]
+def _image_single(image_stack):
+    return image_stack[0]
 
 
 @pytest.fixture(name="image_single_mask", scope="module")
-def _image_single_mask(request):
-    return request.module.image_stack_mask[0]
+def _image_single_mask(image_stack_mask):
+    return image_stack_mask[0]
 
 
 @pytest.fixture(name="mm_image_single_raw", scope="module")
@@ -67,12 +94,11 @@ def _mm_pixel_mask(request):
 
 # Specific to JF02T09V02
 @pytest.fixture(name="image_stack_geom", scope="module")
-def _image_stack_geom(request):
-    image_stack = request.module.image_stack
-    shape = image_stack.shape
-    geom = np.empty((shape[0], 512, 9 * 1024), dtype=image_stack.dtype)
+def _image_stack_geom(image_stack_mask):
+    shape = image_stack_mask.shape
+    geom = np.empty((shape[0], 512, 9 * 1024), dtype=image_stack_mask.dtype)
     for i in range(9):
-        module = image_stack[:, i * 512 : (i + 1) * 512, :]
+        module = image_stack_mask[:, i * 512 : (i + 1) * 512, :]
         module = np.rot90(module, 2, axes=(1, 2))
         geom[:, :, i * 1024 : (i + 1) * 1024] = module
     return geom

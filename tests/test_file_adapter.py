@@ -18,16 +18,6 @@ STACK_IMAGE_SHAPE = (3, *DATA_SHAPE_GAPS_GEOMETRY)
 pixel_mask = np.random.randint(2, size=DATA_SHAPE_RAW, dtype=np.int64)
 pixel_mask_bool = pixel_mask.astype(bool, copy=True)
 
-image_stack_raw = np.arange(np.prod(STACK_SHAPE_RAW), dtype=np.uint16).reshape(
-    STACK_SHAPE_RAW[::-1]
-)
-image_stack_raw = np.ascontiguousarray(image_stack_raw.transpose(2, 1, 0))
-
-image_stack = ((image_stack_raw & 0b11111111111111).astype(np.float32) - 1) / 10
-
-image_stack_mask = image_stack.copy()
-image_stack_mask[:, pixel_mask_bool] = 0
-
 stack_index = [0, 3, 5]
 
 
@@ -53,7 +43,7 @@ def _pedestal_file(tmpdir_factory):
 
 
 @pytest.fixture(name="jungfrau_file", scope="module")
-def _jungfrau_file(tmpdir_factory):
+def _jungfrau_file(tmpdir_factory, image_stack_raw):
     jungfrau_file = tmpdir_factory.mktemp("data").join("test_jf.h5")
 
     with h5py.File(jungfrau_file, "w") as h5f:
@@ -114,7 +104,7 @@ def test_file_get_index_image(file_adapter, image_single_mask):
     assert np.allclose(res[-256:, -256:], image_single_mask[-256:, -256:])
 
 
-def test_file_get_slice_image(file_adapter):
+def test_file_get_slice_image(file_adapter, image_stack_mask):
     res = file_adapter[:3]
 
     assert res.dtype == np.dtype(np.float32)
@@ -149,7 +139,7 @@ def test_file_get_slice_image(file_adapter):
     assert np.allclose(res[:, -256:, -256:], image_stack_mask[:3, -256:, -256:])
 
 
-def test_file_get_fancy_index_list_image(file_adapter):
+def test_file_get_fancy_index_list_image(file_adapter, image_stack_mask):
     indices = [0, 2, 4]
 
     res = file_adapter[indices]
@@ -186,7 +176,7 @@ def test_file_get_fancy_index_list_image(file_adapter):
     assert np.allclose(res[:, -256:, -256:], image_stack_mask[indices, -256:, -256:])
 
 
-def test_file_get_fancy_index_tuple_image(file_adapter):
+def test_file_get_fancy_index_tuple_image(file_adapter, image_stack_mask):
     indices = (0, 2, 4)
 
     # this is a special case, but has the same behaviour as h5py
@@ -218,7 +208,7 @@ def test_file_get_fancy_index_tuple_image(file_adapter):
     assert np.allclose(res[:, -256:, -256:], image_stack_mask[indices, -256:, -256:])
 
 
-def test_file_get_fancy_index_range_image(file_adapter):
+def test_file_get_fancy_index_range_image(file_adapter, image_stack_mask):
     indices = range(0, 5, 2)
     res = file_adapter[indices]
 
@@ -254,7 +244,7 @@ def test_file_get_fancy_index_range_image(file_adapter):
     assert np.allclose(res[:, -256:, -256:], image_stack_mask[indices, -256:, -256:])
 
 
-def test_file_export(file_adapter, tmpdir_factory):
+def test_file_export(file_adapter, image_stack_mask, tmpdir_factory):
     exported_file = tmpdir_factory.mktemp("export").join("test.h5")
     file_adapter.export(exported_file)
 
@@ -266,7 +256,7 @@ def test_file_export(file_adapter, tmpdir_factory):
         assert np.allclose(res[:, -256:, -256:], image_stack_mask[:, -256:, -256:])
 
 
-def test_file_export_index1(file_adapter, tmpdir_factory):
+def test_file_export_index1(file_adapter, image_stack_mask, tmpdir_factory):
     indices = [0, 2, 4]
     exported_file = tmpdir_factory.mktemp("export").join("test.h5")
     file_adapter.export(exported_file, index=indices)
@@ -279,7 +269,7 @@ def test_file_export_index1(file_adapter, tmpdir_factory):
         assert np.allclose(res[:, -256:, -256:], image_stack_mask[indices, -256:, -256:])
 
 
-def test_file_export_index2(file_adapter, tmpdir_factory):
+def test_file_export_index2(file_adapter, image_stack_mask, tmpdir_factory):
     indices = (0, 2, 4)
     exported_file = tmpdir_factory.mktemp("export").join("test.h5")
     file_adapter.export(exported_file, index=indices)
@@ -292,7 +282,7 @@ def test_file_export_index2(file_adapter, tmpdir_factory):
         assert np.allclose(res[:, -256:, -256:], image_stack_mask[indices, -256:, -256:])
 
 
-def test_file_export_index3(file_adapter, tmpdir_factory):
+def test_file_export_index3(file_adapter, image_stack_mask, tmpdir_factory):
     indices = range(0, 5, 2)
     exported_file = tmpdir_factory.mktemp("export").join("test.h5")
     file_adapter.export(exported_file, index=indices)
@@ -305,7 +295,7 @@ def test_file_export_index3(file_adapter, tmpdir_factory):
         assert np.allclose(res[:, -256:, -256:], image_stack_mask[indices, -256:, -256:])
 
 
-def test_file_export_roi1(file_adapter, tmpdir_factory):
+def test_file_export_roi1(file_adapter, image_stack_mask, tmpdir_factory):
     roi = (0, 256, 0, 256)
     exported_file = tmpdir_factory.mktemp("export").join("test.h5")
     file_adapter.export(exported_file, roi=roi)
@@ -315,7 +305,7 @@ def test_file_export_roi1(file_adapter, tmpdir_factory):
         assert np.allclose(res[:], image_stack_mask[:, :256, :256])
 
 
-def test_file_export_roi2(file_adapter, tmpdir_factory):
+def test_file_export_roi2(file_adapter, image_stack_mask, tmpdir_factory):
     roi = ((0, 256, 0, 256),)
     exported_file = tmpdir_factory.mktemp("export").join("test.h5")
     file_adapter.export(exported_file, roi=roi)
@@ -325,7 +315,7 @@ def test_file_export_roi2(file_adapter, tmpdir_factory):
         assert np.allclose(res[:], image_stack_mask[:, :256, :256])
 
 
-def test_file_export_roi3(file_adapter, tmpdir_factory):
+def test_file_export_roi3(file_adapter, image_stack_mask, tmpdir_factory):
     roi = ((0, 256, 0, 256), (16, 32, 64, 128))
     exported_file = tmpdir_factory.mktemp("export").join("test.h5")
     file_adapter.export(exported_file, roi=roi)
