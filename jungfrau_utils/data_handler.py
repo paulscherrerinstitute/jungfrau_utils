@@ -1066,12 +1066,17 @@ _reshape_stripsel_jf18_jit = {
 
 
 def _reshape_stripsel_jf18v02(res: NDArray, image: NDArray) -> None:
-    # The quad (Chip1 + Chip2 + Chip5 + Chip6) carries two identical 256 x 512 sensors side by side,
+    # The quad module (made up of 4 Jungfrau ASICS, i.e., Chip1 + Chip2 + Chip5 + Chip6)
+    # carries two identical 256 x 512 sensors side by side,
     # left: Chip1 + Chip5 (quad columns 0-255), right: Chip2 + Chip6 (quad columns 256-511).
-    # Each sensor has 8 guard ring pixels in x and 5 in y, and consists of a bottom half
-    # (rows 5-254) and a top half (rows 257-506). A strixel is 3 pixels wide and 1/3 pixel high
-    # (forward order).
+    # On its outer border, each sensor has a ring of floating, insensitive pixels that has
+    # a width of 8 pixels in x and 5 in y. Each sensor consists of a bottom half (rows 5-254)
+    # and a top half (rows 257-506).
+    # A stripsel is 3 pixels wide and 1/3 pixel high.
     # Output: 750 + 12 gap + 750 rows, 80 + 6 gap + 80 columns.
+    # An in-depth documentation of Stripsel Sensor remapping conventions can be found in the
+    # "StrixelPixelRemapping" section in the docs of the slsdetectorgroup/aare data analysis
+    # framework: https://github.com/slsdetectorgroup/aare
     image = image[:, :, 256 : 256 * 3]
 
     # TODO: remove after issue is fixed: https://github.com/PyCQA/pylint/issues/2910
