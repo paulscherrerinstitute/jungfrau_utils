@@ -43,6 +43,11 @@ STRIPSEL_JF18_SIZE_Y: int = 1488
 STRIPSEL_JF18V02_SIZE_X: int = 80 + 6 + 80
 STRIPSEL_JF18V02_SIZE_Y: int = 750 + 12 + 750
 
+# the same layout with 18.75 um sensors (strixel multiplicity 4): 60 strixel columns and 1000
+# strixel rows per sensor half, 16 gap rows between the halves and 4 gap columns between the sensors
+STRIPSEL_JF18V03_SIZE_X: int = 60 + 4 + 60
+STRIPSEL_JF18V03_SIZE_Y: int = 1000 + 16 + 1000
+
 EMPTY_SPACE_BIT: np.int64 = np.int64(1 << 20)
 DOUBLE_PIXELS_BIT: np.int64 = np.int64(1 << 21)
 MODULE_EDGE_PIXELS_BIT: np.int64 = np.int64(1 << 22)
@@ -456,6 +461,9 @@ class JFDataHandler:
             if self.detector_name == "JF18T01V02":
                 shape_x = max(self.detector_geometry.origin_x) + STRIPSEL_JF18V02_SIZE_X
                 shape_y = max(self.detector_geometry.origin_y) + STRIPSEL_JF18V02_SIZE_Y
+            elif self.detector_name == "JF18T01V03":
+                shape_x = max(self.detector_geometry.origin_x) + STRIPSEL_JF18V03_SIZE_X
+                shape_y = max(self.detector_geometry.origin_y) + STRIPSEL_JF18V03_SIZE_Y
             elif self.detector_name.startswith("JF18"):
                 shape_x = max(self.detector_geometry.origin_x) + STRIPSEL_JF18_SIZE_X
                 shape_y = max(self.detector_geometry.origin_y) + STRIPSEL_JF18_SIZE_Y
@@ -496,6 +504,9 @@ class JFDataHandler:
             if self.detector_name == "JF18T01V02":
                 module_size_y = STRIPSEL_JF18V02_SIZE_Y
                 module_size_x = STRIPSEL_JF18V02_SIZE_X
+            elif self.detector_name == "JF18T01V03":
+                module_size_y = STRIPSEL_JF18V03_SIZE_Y
+                module_size_x = STRIPSEL_JF18V03_SIZE_X
             elif self.detector_name.startswith("JF18"):
                 module_size_y = STRIPSEL_JF18_SIZE_Y
                 module_size_x = STRIPSEL_JF18_SIZE_X
@@ -662,6 +673,8 @@ class JFDataHandler:
         adc_to_energy = _adc_to_energy_jit[parallel]
         if self.detector_name == "JF18T01V02":
             reshape_stripsel = _reshape_stripsel_jf18v02_jit[parallel]
+        elif self.detector_name == "JF18T01V03":
+            reshape_stripsel = _reshape_stripsel_jf18v03_jit[parallel]
         elif self.detector_name.startswith("JF18"):
             reshape_stripsel = _reshape_stripsel_jf18_jit[parallel]
         else:
@@ -1098,6 +1111,34 @@ def _reshape_stripsel_jf18v02(res: NDArray, image: NDArray) -> None:
 _reshape_stripsel_jf18v02_jit = {
     False: njit()(_reshape_stripsel_jf18v02),
     True: njit(parallel=True)(_reshape_stripsel_jf18v02),
+}
+
+
+def _reshape_stripsel_jf18v03(res: NDArray, image: NDArray) -> None:
+    # Same quad and sensor layout as _reshape_stripsel_jf18v02, but with 18.75 um sensors: a strixel
+    # is 4 pixels wide and 1/4 pixel high (forward order).
+    # Output: 1000 + 16 gap + 1000 rows, 60 + 4 gap + 60 columns.
+    image = image[:, :, 256 : 256 * 3]
+
+    # TODO: remove after issue is fixed: https://github.com/PyCQA/pylint/issues/2910
+    for ind in prange(image.shape[0]):  # pylint: disable=not-an-iterable
+        for isensor in range(2):
+            xin_start = isensor * 256 + 8
+            xout_start = isensor * (60 + 4)
+            for xin in range(xin_start, xin_start + 240):
+                xout = xout_start + (xin - xin_start) // 4
+                for yin in range(5, 255):  # bottom half
+                    yout = (yin - 5) * 4 + (xin - xin_start) % 4
+                    res[ind, yout, xout] = image[ind, yin, xin]
+
+                for yin in range(257, 507):  # top half
+                    yout = 1000 + 16 + (yin - 257) * 4 + (xin - xin_start) % 4
+                    res[ind, yout, xout] = image[ind, yin, xin]
+
+
+_reshape_stripsel_jf18v03_jit = {
+    False: njit()(_reshape_stripsel_jf18v03),
+    True: njit(parallel=True)(_reshape_stripsel_jf18v03),
 }
 
 
