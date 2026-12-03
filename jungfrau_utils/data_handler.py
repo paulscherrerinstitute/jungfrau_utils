@@ -38,6 +38,11 @@ STRIPSEL_SIZE_Y: int = 84
 STRIPSEL_JF18_SIZE_X: int = 165
 STRIPSEL_JF18_SIZE_Y: int = 1488
 
+# a vertical strixel quad with two 25 um sensors side by side: 2 x (80 + gap + 80) strixel columns,
+# 2 x 750 strixel rows plus 12 gap rows between the halves of a sensor
+STRIPSEL_JF18V02_SIZE_X: int = 80 + 6 + 80
+STRIPSEL_JF18V02_SIZE_Y: int = 750 + 12 + 750
+
 EMPTY_SPACE_BIT: np.int64 = np.int64(1 << 20)
 DOUBLE_PIXELS_BIT: np.int64 = np.int64(1 << 21)
 MODULE_EDGE_PIXELS_BIT: np.int64 = np.int64(1 << 22)
@@ -448,7 +453,10 @@ class JFDataHandler:
 
     def _get_stripsel_shape_out(self, geometry: bool) -> tuple[int, int]:
         if geometry:
-            if self.detector_name.startswith("JF18"):
+            if self.detector_name == "JF18T01V02":
+                shape_x = max(self.detector_geometry.origin_x) + STRIPSEL_JF18V02_SIZE_X
+                shape_y = max(self.detector_geometry.origin_y) + STRIPSEL_JF18V02_SIZE_Y
+            elif self.detector_name.startswith("JF18"):
                 shape_x = max(self.detector_geometry.origin_x) + STRIPSEL_JF18_SIZE_X
                 shape_y = max(self.detector_geometry.origin_y) + STRIPSEL_JF18_SIZE_Y
             else:
@@ -485,7 +493,10 @@ class JFDataHandler:
 
     def _get_module_coords(self, m: int, i: int, geometry: bool, gap_pixels: bool) -> tuple:
         if self.detector_geometry.is_stripsel and geometry:
-            if self.detector_name.startswith("JF18"):
+            if self.detector_name == "JF18T01V02":
+                module_size_y = STRIPSEL_JF18V02_SIZE_Y
+                module_size_x = STRIPSEL_JF18V02_SIZE_X
+            elif self.detector_name.startswith("JF18"):
                 module_size_y = STRIPSEL_JF18_SIZE_Y
                 module_size_x = STRIPSEL_JF18_SIZE_X
             else:
@@ -649,7 +660,9 @@ class JFDataHandler:
                     raise ValueError(f"Expected out shape {stack_out_shape}, provided {out.shape}.")
 
         adc_to_energy = _adc_to_energy_jit[parallel]
-        if self.detector_name.startswith("JF18"):
+        if self.detector_name == "JF18T01V02":
+            reshape_stripsel = _reshape_stripsel_jf18v02_jit[parallel]
+        elif self.detector_name.startswith("JF18"):
             reshape_stripsel = _reshape_stripsel_jf18_jit[parallel]
         else:
             reshape_stripsel = _reshape_stripsel_jit[parallel]
@@ -1049,6 +1062,37 @@ def _reshape_stripsel_jf18(res: NDArray, image: NDArray) -> None:
 _reshape_stripsel_jf18_jit = {
     False: njit()(_reshape_stripsel_jf18),
     True: njit(parallel=True)(_reshape_stripsel_jf18),
+}
+
+
+def _reshape_stripsel_jf18v02(res: NDArray, image: NDArray) -> None:
+    # The quad (Chip1 + Chip2 + Chip5 + Chip6) carries two identical 256 x 512 sensors side by side,
+    # left: Chip1 + Chip5 (quad columns 0-255), right: Chip2 + Chip6 (quad columns 256-511).
+    # Each sensor has 8 guard ring pixels in x and 5 in y, and consists of a bottom half
+    # (rows 5-254) and a top half (rows 257-506). A strixel is 3 pixels wide and 1/3 pixel high
+    # (forward order).
+    # Output: 750 + 12 gap + 750 rows, 80 + 6 gap + 80 columns.
+    image = image[:, :, 256 : 256 * 3]
+
+    # TODO: remove after issue is fixed: https://github.com/PyCQA/pylint/issues/2910
+    for ind in prange(image.shape[0]):  # pylint: disable=not-an-iterable
+        for isensor in range(2):
+            xin_start = isensor * 256 + 8
+            xout_start = isensor * (80 + 6)
+            for xin in range(xin_start, xin_start + 240):
+                xout = xout_start + (xin - xin_start) // 3
+                for yin in range(5, 255):  # bottom half
+                    yout = (yin - 5) * 3 + (xin - xin_start) % 3
+                    res[ind, yout, xout] = image[ind, yin, xin]
+
+                for yin in range(257, 507):  # top half
+                    yout = 750 + 12 + (yin - 257) * 3 + (xin - xin_start) % 3
+                    res[ind, yout, xout] = image[ind, yin, xin]
+
+
+_reshape_stripsel_jf18v02_jit = {
+    False: njit()(_reshape_stripsel_jf18v02),
+    True: njit(parallel=True)(_reshape_stripsel_jf18v02),
 }
 
 

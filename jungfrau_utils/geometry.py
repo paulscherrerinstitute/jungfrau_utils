@@ -172,6 +172,11 @@ detector_geometry = {
         is_stripsel=True,
     ),
 
+    # quad with two 25 um iLGAD sensors side by side
+    "JF18T01V02": DetectorGeometry(
+        is_stripsel=True,
+    ),
+
     "JF19T01": DetectorGeometry(),
 
     "JF20T01": DetectorGeometry(),
