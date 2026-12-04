@@ -7,4 +7,4 @@ from jungfrau_utils.stream_adapter import StreamAdapter
 
 verbose = True
 
-__version__ = "3.19.3"
+__version__ = "3.20.0"
